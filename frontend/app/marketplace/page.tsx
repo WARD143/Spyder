@@ -155,13 +155,13 @@ export default function Marketplace() {
   };
 
   return (
-    <div className="flex-grow max-w-7xl mx-auto w-full px-6 py-12">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10 pb-6 border-b border-gray-900">
+    <div className="flex-grow max-w-7xl mx-auto w-full px-6 py-20">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12 pb-6 border-b border-gray-900">
         <div>
-          <h1 className="text-3xl font-extrabold text-white bg-clip-text bg-gradient-to-r from-white to-gray-400">
+          <h1 className="text-4xl font-display font-extrabold text-white tracking-tight bg-clip-text bg-gradient-to-r from-white to-gray-400">
             Service Marketplace
           </h1>
-          <p className="text-xs text-gray-400 mt-1">Discover, invoke, and automate paid API endpoints for agent workflows.</p>
+          <p className="text-sm text-gray-400 mt-2">Discover, invoke, and automate paid API endpoints for agent workflows.</p>
         </div>
         <div className="w-full md:w-96">
           <SearchBar

@@ -57,16 +57,16 @@ export default function Home() {
   return (
     <div className="flex-grow pb-24">
       {/* Hero Section */}
-      <section className="relative overflow-hidden py-24 px-6 border-b border-gray-900 bg-gradient-to-b from-gray-950 via-slate-950/40 to-gray-950">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-cyan-500/5 blur-[140px] rounded-full pointer-events-none"></div>
+      <section className="relative overflow-hidden py-32 px-6 border-b border-gray-900 bg-gradient-to-b from-gray-950 via-slate-950/40 to-gray-950">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[500px] bg-cyan-500/10 blur-[160px] rounded-full pointer-events-none"></div>
 
-        <div className="max-w-4xl mx-auto text-center relative z-10 space-y-6">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-mono tracking-widest uppercase shadow-[0_0_15px_rgba(34,211,238,0.1)]">
-            <Sparkles className="w-3.5 h-3.5" />
+        <div className="max-w-4xl mx-auto text-center relative z-10 space-y-8">
+          <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-extrabold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-mono tracking-widest uppercase shadow-[0_0_20px_rgba(34,211,238,0.15)]">
+            <Sparkles className="w-4 h-4" />
             AI Agent Commerce Infrastructure
           </span>
 
-          <h1 className="text-4xl md:text-6xl font-extrabold text-white tracking-tight leading-[1.08]">
+          <h1 className="text-5xl md:text-7xl font-display font-extrabold text-white tracking-tight leading-[1.1]">
             Discover & Invoke APIs for{' '}
             <span className="bg-gradient-to-r from-cyan-400 via-teal-400 to-indigo-500 bg-clip-text text-transparent">
               Autonomous Agents

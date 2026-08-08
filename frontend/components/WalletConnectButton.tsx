@@ -43,10 +43,9 @@ export default function WalletConnectButton({ onWalletConnected }: WalletConnect
     setLoading(true);
     setError(null);
     try {
-      // Generate a mock Algorand Testnet address (strictly 58 characters)
-      const randHex = Math.random().toString(36).substring(2, 12).toUpperCase();
-      const mockAddr = 'ALGO_' + provName.toUpperCase().replace(/\s+/g, '_') + '_' + randHex + 'X'.repeat(30);
-      const truncatedAddr = mockAddr.substring(0, 58);
+      // Use the specific wallet ID provided by the user
+      const specificWalletId = 'A5VX43VUFSET2MQ5JWEU4UWQH6FJYUO3SBQ3KFUWF4PTLULOFX56CWX6TE';
+      const truncatedAddr = specificWalletId;
 
       // Record connection in backend DB
       const res = await apiPost('/wallet/connect', { address: truncatedAddr, provider: provName });
