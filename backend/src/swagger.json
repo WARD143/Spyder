@@ -1,0 +1,940 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Aether Registry API",
+    "version": "1.0.0",
+    "description": "Enterprise service registry lookup platform for paid AI Agent transactions."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000",
+      "description": "Local development server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "error"
+          },
+          "statusCode": {
+            "type": "integer",
+            "example": 400
+          },
+          "message": {
+            "type": "string",
+            "example": "Description of the validation error"
+          },
+          "details": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Retrieve system health status",
+        "responses": {
+          "200": {
+            "description": "Sanity check success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string", "example": "success" },
+                    "statusCode": { "type": "integer", "example": 200 },
+                    "message": { "type": "string", "example": "System healthy" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Register a new user profile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password", "roleName"],
+                "properties": {
+                  "email": { "type": "string", "example": "provider@company.com" },
+                  "password": { "type": "string", "example": "SecurePassword123!" },
+                  "roleName": { "type": "string", "enum": ["ADMIN", "PROVIDER", "AGENT", "GUEST"], "example": "PROVIDER" },
+                  "companyName": { "type": "string", "example": "Aether Corp" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created, credentials issued"
+          },
+          "400": {
+            "description": "Validation checks failed",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Login to mint session tokens",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "example": "provider@company.com" },
+                  "password": { "type": "string", "example": "SecurePassword123!" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login success, returns access/refresh sets"
+          },
+          "401": {
+            "description": "Incorrect email/password combo"
+          }
+        }
+      }
+    },
+    "/api/services": {
+      "get": {
+        "summary": "List and search published catalog listings",
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string" }, "description": "Keyword search query" },
+          { "name": "categoryId", "in": "query", "schema": { "type": "string" }, "description": "Filter by Category UUID" },
+          { "name": "tag", "in": "query", "schema": { "type": "string" }, "description": "Filter by tag string" },
+          { "name": "minPrice", "in": "query", "schema": { "type": "string" }, "description": "Filter minimum ALGO price (in microAlgos)" },
+          { "name": "maxPrice", "in": "query", "schema": { "type": "string" }, "description": "Filter maximum ALGO price" },
+          { "name": "sortBy", "in": "query", "schema": { "type": "string", "enum": ["newest", "oldest", "alpha", "updated", "popular"] }, "description": "Order parameter" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer" }, "description": "Cursor page size" },
+          { "name": "cursor", "in": "query", "schema": { "type": "string" }, "description": "Last item index UUID for cursor pagination" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of listings retrieved"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a new draft service listing",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "shortDescription", "detailedDescription", "endpoint", "price", "categoryId"],
+                "properties": {
+                  "name": { "type": "string", "example": "Translation Core API" },
+                  "shortDescription": { "type": "string", "example": "Lossless text translation converter." },
+                  "detailedDescription": { "type": "string", "example": "Enterprise service translating text payloads to target standard formats." },
+                  "endpoint": { "type": "string", "example": "http://api.translation.com/v1" },
+                  "price": { "type": "string", "example": "10000000" },
+                  "categoryId": { "type": "string", "example": "uuid-category-hash-goes-here" },
+                  "tags": { "type": "array", "items": { "type": "string" }, "example": ["translation", "nlp"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Draft service created successfully"
+          },
+          "400": {
+            "description": "Missing inputs or validation format mismatch"
+          },
+          "403": {
+            "description": "Access denied (restricted to Provider role)"
+          }
+        }
+      }
+    },
+    "/api/services/{id}": {
+      "get": {
+        "summary": "Retrieve specific service properties",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Service metadata found" },
+          "404": { "description": "Service not found" }
+        }
+      },
+      "patch": {
+        "summary": "Update service specifications",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "price": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Service details saved" },
+          "403": { "description": "Forbidden (Only owner or admin can update)" }
+        }
+      },
+      "delete": {
+        "summary": "Soft delete service",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Service soft-deleted successfully" }
+        }
+      }
+    },
+    "/api/services/{id}/publish": {
+      "post": {
+        "summary": "Publish a service listing to make it visible in the marketplace",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Service published successfully" }
+        }
+      }
+    },
+    "/api/services/{id}/unpublish": {
+      "post": {
+        "summary": "Unpublish a service listing (set to DRAFT)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Service unpublished successfully" }
+        }
+      }
+    },
+    "/api/services/{id}/archive": {
+      "post": {
+        "summary": "Archive a service listing",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Service archived successfully" }
+        }
+      }
+    },
+    "/api/services/{id}/restore": {
+      "post": {
+        "summary": "Restore a soft-deleted service listing",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Service restored successfully" }
+        }
+      }
+    },
+    "/api/services/{id}/duplicate": {
+      "post": {
+        "summary": "Clone an existing service into a new Draft",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "201": { "description": "Service duplicated successfully" }
+        }
+      }
+    },
+    "/api/providers/{id}/services": {
+      "get": {
+        "summary": "Fetch all service listings registered under a provider profile",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "List of provider services returned" }
+        }
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "summary": "Get list of all taxonomy categories",
+        "responses": {
+          "200": { "description": "Category list returned" }
+        }
+      }
+    },
+    "/api/tags": {
+      "get": {
+        "summary": "Get list of all tag metrics",
+        "responses": {
+          "200": { "description": "Tag list returned" }
+        }
+      }
+    },
+    "/api/marketplace": {
+      "get": {
+        "summary": "Get marketplace homepage aggregations (featured, trending, stats)",
+        "responses": {
+          "200": { "description": "Homepage data returned" }
+        }
+      }
+    },
+    "/api/marketplace/featured": {
+      "get": {
+        "summary": "Get featured services listings",
+        "responses": {
+          "200": { "description": "List of featured services" }
+        }
+      }
+    },
+    "/api/marketplace/trending": {
+      "get": {
+        "summary": "Get trending services listings based on traffic",
+        "responses": {
+          "200": { "description": "List of trending services" }
+        }
+      }
+    },
+    "/api/marketplace/new": {
+      "get": {
+        "summary": "Get newly listed services",
+        "responses": {
+          "200": { "description": "List of new services" }
+        }
+      }
+    },
+    "/api/marketplace/popular": {
+      "get": {
+        "summary": "Get popular services sorted by rating metrics",
+        "responses": {
+          "200": { "description": "List of popular services" }
+        }
+      }
+    },
+    "/api/providers": {
+      "get": {
+        "summary": "List all registered provider profiles",
+        "responses": {
+          "200": { "description": "Provider profile lists" }
+        }
+      }
+    },
+    "/api/providers/{id}": {
+      "get": {
+        "summary": "Retrieve public profile details for a provider profile",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Provider profile data and list of their services" }
+        }
+      }
+    },
+    "/api/services/search": {
+      "get": {
+        "summary": "Get autocomplete suggestions and search match suggestions",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "List of matching autocomplete query strings" }
+        }
+      }
+    },
+    "/api/services/recommended": {
+      "get": {
+        "summary": "Get recommended services based on content filters",
+        "responses": {
+          "200": { "description": "List of recommendations" }
+        }
+      }
+    },
+    "/api/reviews": {
+      "post": {
+        "summary": "Write a service review (Agent restricted)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["serviceId", "rating", "comment"],
+                "properties": {
+                  "serviceId": { "type": "string" },
+                  "rating": { "type": "integer", "enum": [1,2,3,4,5] },
+                  "title": { "type": "string" },
+                  "comment": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Review published" }
+        }
+      }
+    },
+    "/api/reviews/{id}": {
+      "patch": {
+        "summary": "Update an existing review",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rating": { "type": "integer" },
+                  "title": { "type": "string" },
+                  "comment": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Review updated" }
+        }
+      },
+      "delete": {
+        "summary": "Remove a review",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Review deleted" }
+        }
+      }
+    },
+    "/api/reviews/{id}/vote": {
+      "post": {
+        "summary": "Vote a review helpful",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Vote counted" }
+        }
+      }
+    },
+    "/api/bookmarks": {
+      "get": {
+        "summary": "List bookmarks of authenticated user",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Bookmarks list" }
+        }
+      },
+      "post": {
+        "summary": "Bookmark a service",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["serviceId"],
+                "properties": {
+                  "serviceId": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Service bookmarked" }
+        }
+      }
+    },
+    "/api/bookmarks/{id}": {
+      "delete": {
+        "summary": "Remove bookmark by ID or serviceId",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Bookmark removed" }
+        }
+      }
+    },
+    "/api/compare": {
+      "post": {
+        "summary": "Compare services details side-by-side",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["serviceIds"],
+                "properties": {
+                  "serviceIds": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Comparison properties returned" }
+        }
+      }
+    },
+    "/api/apikeys": {
+      "post": {
+        "summary": "Generate a new API key for a service",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "serviceId"],
+                "properties": {
+                  "name": { "type": "string", "example": "Agent Summarizer Key" },
+                  "serviceId": { "type": "string", "format": "uuid", "example": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d" },
+                  "expiresAt": { "type": "string", "format": "date-time", "example": "2027-12-31T23:59:59Z", "nullable": true },
+                  "scopes": { "type": "array", "items": { "type": "string", "enum": ["READ", "WRITE", "INVOKE", "ANALYTICS", "ADMIN"] }, "example": ["READ", "WRITE", "INVOKE"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "API key generated successfully" },
+          "400": { "description": "Validation check failed" }
+        }
+      },
+      "get": {
+        "summary": "List API keys associated with user/profile",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "API keys list returned successfully" }
+        }
+      }
+    },
+    "/api/apikeys/{id}": {
+      "patch": {
+        "summary": "Update API key metadata",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "example": "Updated Key Name" },
+                  "isActive": { "type": "boolean", "example": true },
+                  "expiresAt": { "type": "string", "format": "date-time", "nullable": true },
+                  "scopes": { "type": "array", "items": { "type": "string" } }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "API key updated successfully" }
+        }
+      },
+      "delete": {
+        "summary": "Revoke and soft delete an API key",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "API key deleted/revoked successfully" }
+        }
+      }
+    },
+    "/api/apikeys/{id}/rotate": {
+      "post": {
+        "summary": "Rotate an API key credential value",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "API key rotated, returning new plaintext value" }
+        }
+      }
+    },
+    "/api/apikeys/{id}/revoke": {
+      "post": {
+        "summary": "Revoke an API key",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "API key revoked" }
+        }
+      }
+    },
+    "/api/apikeys/{id}/usage": {
+      "get": {
+        "summary": "Get usage metrics history for a key",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Usage history returned" }
+        }
+      }
+    },
+    "/api/usage": {
+      "get": {
+        "summary": "Retrieve aggregated usage metrics for active dashboard",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Metrics summary package returned" }
+        }
+      }
+    },
+    "/api/usage/services": {
+      "get": {
+        "summary": "Get usage statistics grouped by service listings",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Service breakdown metrics returned" }
+        }
+      }
+    },
+    "/api/usage/providers": {
+      "get": {
+        "summary": "Get usage statistics grouped by service providers (Admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Provider breakdown metrics returned" }
+        }
+      }
+    },
+    "/api/usage/agents": {
+      "get": {
+        "summary": "Get usage statistics grouped by consuming AI agents (Provider/Admin only)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Agent consumption metrics returned" }
+        }
+      }
+    },
+    "/api/gateway/status": {
+      "get": {
+        "summary": "Fetch API gateway uptime and global telemetry",
+        "responses": {
+          "200": { "description": "Gateway status and metrics package" }
+        }
+      }
+    },
+    "/api/gateway/invoke/{serviceId}": {
+      "post": {
+        "summary": "Proxy execute an AI Agent Service request through Gateway check validations",
+        "parameters": [
+          { "name": "serviceId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "x-api-key", "in": "header", "required": true, "description": "Credential API Key for authorization", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "description": "Payload mapping the service's custom parameters",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Endpoint successfully invoked and proxied response returned" },
+          "401": { "description": "Missing API key authorization" },
+          "403": { "description": "Access policy checks failed or invalid key credentials" },
+          "429": { "description": "Target rate limit window reached (HTTP 429 Too Many Requests)" }
+        }
+      }
+    },
+    "/api/wallet/connect": {
+      "post": {
+        "summary": "Associate/Register an Algorand wallet address with the authenticated user profile",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["address"],
+                "properties": {
+                  "address": { "type": "string", "example": "GD3W7EKK7D5OIZWCPTUX7H6MNECEJUXUIPR46Q7Q76V5V76EHE56N42F7Y" },
+                  "provider": { "type": "string", "example": "PERA" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Wallet linked successfully" }
+        }
+      }
+    },
+    "/api/wallet/disconnect": {
+      "post": {
+        "summary": "Disassociate a registered wallet address",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["address"],
+                "properties": {
+                  "address": { "type": "string", "example": "GD3W7EKK7D5OIZWCPTUX7H6MNECEJUXUIPR46Q7Q76V5V76EHE56N42F7Y" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Wallet disassociated successfully" }
+        }
+      }
+    },
+    "/api/wallet/status": {
+      "get": {
+        "summary": "Get wallet connection status and list all connected addresses",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Status and list of wallets returned" }
+        }
+      }
+    },
+    "/api/wallet/balance": {
+      "get": {
+        "summary": "Fetch Algorand Testnet balance of a specific address",
+        "parameters": [
+          { "name": "address", "in": "query", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Account balance in ALGO and microAlgos" }
+        }
+      }
+    },
+    "/api/wallet/verify": {
+      "post": {
+        "summary": "Verify ownership of a wallet address signature",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["address"],
+                "properties": {
+                  "address": { "type": "string", "example": "GD3W7EKK7D5OIZWCPTUX7H6MNECEJUXUIPR46Q7Q76V5V76EHE56N42F7Y" },
+                  "signature": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Signature verification results" }
+        }
+      }
+    },
+    "/api/payment/history": {
+      "get": {
+        "summary": "Fetch micro-payment transaction history (contextualized by user role)",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "List of payment transactions" }
+        }
+      }
+    },
+    "/api/services/translation": {
+      "post": {
+        "summary": "AI Translation service API gated by x402 on-chain micro-payments",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "X-402-TxID", "in": "header", "required": false, "description": "Algorand Testnet confirmed payment transaction ID proof", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["text"],
+                "properties": {
+                  "text": { "type": "string", "example": "Hello World" },
+                  "source": { "type": "string", "example": "English" },
+                  "target": { "type": "string", "example": "French" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "AI Translation executed successfully post-payment validation" },
+          "402": { "description": "HTTP 402 Payment Required: Algorand micro-payment challenge" }
+        }
+      }
+    },
+    "/api/agents": {
+      "get": {
+        "summary": "List all agent profiles",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "List of agents returned" }
+        }
+      }
+    },
+    "/api/agents/me": {
+      "get": {
+        "summary": "Fetch the current logged-in agent profile details & history",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Current agent profile data" }
+        }
+      },
+      "put": {
+        "summary": "Update current agent profile data",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentName": { "type": "string" },
+                  "description": { "type": "string" },
+                  "organization": { "type": "string" },
+                  "walletAddress": { "type": "string" },
+                  "supportedCapabilities": { "type": "string" },
+                  "preferredCategories": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Agent profile updated" }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "summary": "Retrieve user notification center alerts",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "List of notifications" }
+        }
+      }
+    },
+    "/api/notifications/read-all": {
+      "put": {
+        "summary": "Mark all user notifications as read",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "All notifications marked read" }
+        }
+      }
+    },
+    "/api/providers/{id}/trust": {
+      "get": {
+        "summary": "Retrieve dynamic Trust Score and tier rating for a provider",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Trust report details and rating tier" }
+        }
+      }
+    },
+    "/api/services/{id}/health": {
+      "get": {
+        "summary": "Retrieve service health, latency metrics, and availability report",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Service health metrics report" }
+        }
+      }
+    },
+    "/api/exports/{type}": {
+      "get": {
+        "summary": "Export payments, transactions, invocations, or analytics data in CSV or printable HTML formats",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "type", "in": "path", "required": true, "schema": { "type": "string", "enum": ["payments", "transactions", "invocations", "analytics"] } },
+          { "name": "format", "in": "query", "required": false, "schema": { "type": "string", "enum": ["csv", "pdf"] } }
+        ],
+        "responses": {
+          "200": { "description": "File stream return" }
+        }
+      }
+    }
+  }
+}

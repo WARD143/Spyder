@@ -1,0 +1,35 @@
+{
+  "name": "service-registry-ai-commerce",
+  "version": "1.0.0",
+  "description": "Service Registry for AI Agent Commerce - Enterprise Foundation",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:frontend": "npm run dev --workspace=frontend",
+    "lint": "eslint \"backend/src/**/*.ts\" \"frontend/app/**/*.{ts,tsx}\" \"frontend/components/**/*.{ts,tsx}\"",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
+    "prepare": "husky install"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "eslint": "^8.57.0",
+    "husky": "^9.0.11",
+    "lint-staged": "^15.2.2",
+    "prettier": "^3.2.5"
+  },
+  "lint-staged": {
+    "frontend/**/*.{ts,tsx,js}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "backend/**/*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ]
+  }
+}

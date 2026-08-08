@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+*.db
+*.db-journal
+npm-debug.log
+CVS
+.git
+.hg
+.svn

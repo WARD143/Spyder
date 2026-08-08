@@ -1,0 +1,612 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Role {
+  id        String   @id @default(uuid())
+  name      String   @unique // ADMIN, PROVIDER, AGENT, GUEST
+  users     User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id                 String             @id @default(uuid())
+  email              String             @unique
+  passwordHash       String
+  roleId             String
+  role               Role               @relation(fields: [roleId], references: [id])
+  providerProfile    ProviderProfile?
+  agentProfile       AgentProfile?
+  sessions           Session[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  wallets            Wallet[]
+  payments           Payment[]
+  apiKeys            ApiKey[]
+  apiUsages            ApiUsage[]
+  invocationLogs       InvocationLog[]
+  serviceSubscriptions ServiceSubscription[]
+  webhooks             Webhook[]
+  reviews            Review[]
+  bookmarks          Bookmark[]
+  providerFollowers  ProviderFollower[]
+  reviewVotes        ReviewVote[]
+  recommendations    Recommendation[]
+  searchHistories    SearchHistory[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime? // Soft delete support
+}
+
+model ProviderProfile {
+  id          String             @id @default(uuid())
+  userId      String             @unique
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName String?
+  website     String?
+  services    Service[]
+  followers   ProviderFollower[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+}
+
+model AgentProfile {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentName             String
+  purpose               String?
+  description           String?
+  organization          String?
+  walletAddress         String?
+  supportedCapabilities String?
+  preferredCategories   String?
+  trustScore            Int      @default(100)
+  verificationStatus    String   @default("UNVERIFIED")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model Category {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  services  Service[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Service {
+  id                   String            @id @default(uuid())
+  providerProfileId    String
+  providerProfile      ProviderProfile   @relation(fields: [providerProfileId], references: [id], onDelete: Cascade)
+  name                 String
+  slug                 String            @unique
+  shortDescription     String
+  detailedDescription  String
+  endpoint             String
+  price                BigInt
+  pricingModel         String            @default("PER_CALL") // PER_CALL, SUBSCRIPTION
+  currency             String            @default("ALGO")
+  httpMethod           String            @default("POST") // GET, POST, PUT, DELETE
+  authType             String            @default("API_KEY") // API_KEY, FREE
+  version              String            @default("1.0.0")
+  status               String            @default("DRAFT") // DRAFT, PUBLISHED, ARCHIVED
+  visibility           String            @default("PUBLIC") // PUBLIC, PRIVATE
+  rateLimit            Int               @default(100)
+  supportedContentTypes String            @default("application/json")
+  sampleRequest        String?
+  sampleResponse       String?
+  documentationUrl     String?
+  healthStatus         String            @default("UNKNOWN") // UNKNOWN, HEALTHY, UNHEALTHY
+  isActive             Boolean           @default(true)
+  statusId             String?
+  statusRelation       ServiceStatus?    @relation(fields: [statusId], references: [id])
+  visibilityId         String?
+  visibilityRelation   ServiceVisibility? @relation(fields: [visibilityId], references: [id])
+  endpointRelation     Endpoint?
+  categoryId           String
+  category             Category          @relation(fields: [categoryId], references: [id])
+  tags                 ServiceTag[]
+  apiKeys              ApiKey[]
+  apiUsages            ApiUsage[]
+  invocationLogs       InvocationLog[]
+  serviceSubscriptions ServiceSubscription[]
+  payments             Payment[]
+  accessPolicy         AccessPolicy?
+  webhooks             Webhook[]
+  invocations          Invocation[]
+  reviews              Review[]
+  bookmarks            Bookmark[]
+  recommendations      Recommendation[]
+  versions             ServiceVersion[]
+  documentation        Documentation?
+  analytics            ServiceAnalytics?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  deletedAt            DateTime? // Soft delete support
+
+  @@index([providerProfileId])
+  @@index([categoryId])
+  @@index([slug])
+  @@index([status])
+}
+
+model ServiceVersion {
+  id        String   @id @default(uuid())
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  version   String
+  changelog String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([serviceId])
+}
+
+model Documentation {
+  id          String   @id @default(uuid())
+  serviceId   String   @unique
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  markdown    String
+  openapiSpec String? // JSON OpenAPI specification
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ServiceAnalytics {
+  id               String   @id @default(uuid())
+  serviceId        String   @unique
+  service          Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  views            Int      @default(0)
+  invocationsCount Int      @default(0)
+  totalRevenue     BigInt   @default(0)
+  averageLatencyMs Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model ServiceTag {
+  id        String   @id @default(uuid())
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  tagId     String
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([serviceId, tagId])
+  @@index([serviceId])
+  @@index([tagId])
+}
+
+model Tag {
+  id        String       @id @default(uuid())
+  name      String       @unique
+  services  ServiceTag[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model Endpoint {
+  id         String   @id @default(uuid())
+  serviceId  String   @unique
+  service    Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  url        String
+  httpMethod String   @default("POST")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([serviceId])
+}
+
+model ServiceStatus {
+  id        String    @id @default(uuid())
+  name      String    @unique // DRAFT, PUBLISHED, ARCHIVED
+  services  Service[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model ServiceVisibility {
+  id        String    @id @default(uuid())
+  name      String    @unique // PUBLIC, PRIVATE
+  services  Service[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model ApiKey {
+  id            String             @id @default(uuid())
+  name          String             @default("Default Key")
+  keyHash       String             @unique
+  displayPrefix String
+  serviceId     String
+  service       Service            @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isActive      Boolean            @default(true)
+  status        String             @default("ACTIVE") // ACTIVE, REVOKED, EXPIRED, ROTATED
+  scopes        String             @default("READ,WRITE,INVOKE") // Comma-separated scopes
+  usageCount    Int                @default(0)
+  lastUsedAt    DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  deletedAt     DateTime?
+
+  permissions    ApiKeyPermission[]
+  usages         ApiUsage[]
+  invocationLogs InvocationLog[]
+  credentials    ApiCredential?
+
+  @@index([serviceId])
+  @@index([userId])
+  @@index([status])
+}
+
+model Wallet {
+  id           String                  @id @default(uuid())
+  address      String                  @unique
+  provider     String // e.g. PERA, DEFLY
+  userId       String
+  user         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions BlockchainTransaction[]
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+
+  @@index([userId])
+}
+
+model BlockchainTransaction {
+  id              String    @id @default(uuid())
+  txHash          String    @unique
+  senderAddress   String
+  receiverAddress String
+  amount          BigInt
+  assetId         String? // null for ALGO
+  status          String // CONFIRMED, PENDING, FAILED
+  walletId        String?
+  wallet          Wallet?   @relation(fields: [walletId], references: [id], onDelete: SetNull)
+  payments        Payment[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([walletId])
+}
+
+model Payment {
+  id            String                 @id @default(uuid())
+  serviceId     String
+  service       Service                @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount        BigInt
+  currency      String                 @default("ALGO")
+  statusId      String
+  status        PaymentStatus          @relation(fields: [statusId], references: [id])
+  txHash        String?
+  blockchainTx  BlockchainTransaction? @relation(fields: [txHash], references: [txHash], onDelete: SetNull)
+  receipts      PaymentReceipt[]
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([serviceId])
+  @@index([userId])
+  @@index([statusId])
+  @@index([txHash])
+}
+
+model PaymentStatus {
+  id        String    @id @default(uuid())
+  name      String    @unique // PENDING, COMPLETED, FAILED, REFUNDED
+  payments  Payment[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model PaymentReceipt {
+  id            String   @id @default(uuid())
+  paymentId     String
+  payment       Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  receiptNumber String   @unique
+  amount        BigInt
+  txHash        String
+  issuedAt      DateTime @default(now())
+
+  @@index([paymentId])
+}
+
+model Invocation {
+  id            String   @id @default(uuid())
+  serviceId     String
+  service       Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  callerAddress String
+  txHash        String?
+  status        String // SUCCESS, ERROR
+  latencyMs     Int
+  createdAt     DateTime @default(now())
+
+  @@index([serviceId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String // e.g. USER_LOGIN, SERVICE_CREATED
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Review {
+  id        String       @id @default(uuid())
+  serviceId String
+  service   Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int          @default(5)
+  title     String?
+  comment   String
+  votes     ReviewVote[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([userId, serviceId])
+  @@index([serviceId])
+  @@index([userId])
+}
+
+model Bookmark {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, serviceId])
+  @@index([userId])
+  @@index([serviceId])
+}
+
+model ProviderFollower {
+  id                String          @id @default(uuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerProfileId String
+  providerProfile   ProviderProfile @relation(fields: [providerProfileId], references: [id], onDelete: Cascade)
+  createdAt         DateTime        @default(now())
+
+  @@unique([userId, providerProfileId])
+  @@index([userId])
+  @@index([providerProfileId])
+}
+
+model ReviewVote {
+  id        String   @id @default(uuid())
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isHelpful Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, reviewId])
+  @@index([reviewId])
+  @@index([userId])
+}
+
+model Recommendation {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  score     Float    @default(0.0)
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([serviceId])
+}
+
+model SearchHistory {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  query     String
+  filters   String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model Session {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String   @unique
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model ApiKeyPermission {
+  id        String    @id @default(uuid())
+  apiKeyId  String
+  apiKey    ApiKey    @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  scope     String    // READ, WRITE, INVOKE, ANALYTICS, ADMIN
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([apiKeyId, scope])
+  @@index([apiKeyId])
+}
+
+model ApiUsage {
+  id             String    @id @default(uuid())
+  serviceId      String
+  service        Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  apiKeyId       String?
+  apiKey         ApiKey?   @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  requestCount   Int       @default(0)
+  errorCount     Int       @default(0)
+  totalLatencyMs Int       @default(0)
+  date           DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([serviceId])
+  @@index([apiKeyId])
+  @@index([userId])
+  @@index([date])
+}
+
+model InvocationLog {
+  id             String    @id @default(uuid())
+  serviceId      String
+  service        Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  apiKeyId       String?
+  apiKey         ApiKey?   @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  providerId     String?
+  endpoint       String
+  method         String
+  statusCode     Int
+  responseTimeMs Int
+  ipAddress      String?
+  userAgent      String?
+  requestSize    Int       @default(0)
+  responseSize   Int       @default(0)
+  errorMessage   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([serviceId])
+  @@index([apiKeyId])
+  @@index([userId])
+  @@index([providerId])
+  @@index([createdAt])
+}
+
+model RateLimit {
+  id            String    @id @default(uuid())
+  key           String    @unique // e.g. "rl:key:<id>" or "rl:user:<id>" or "rl:service:<id>"
+  type          String    // API_KEY, USER, SERVICE
+  targetId      String
+  requestsLimit Int
+  windowSeconds Int
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  @@index([targetId])
+}
+
+model ServiceSubscription {
+  id        String    @id @default(uuid())
+  serviceId String
+  service   Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String    @default("ACTIVE") // ACTIVE, INACTIVE, CANCELLED
+  tier      String    @default("FREE") // FREE, BASIC, PREMIUM
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([serviceId])
+  @@index([userId])
+}
+
+model AccessPolicy {
+  id           String    @id @default(uuid())
+  serviceId    String    @unique
+  service      Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  accessLevel  String    @default("PUBLIC") // PUBLIC, PRIVATE, INTERNAL, RESTRICTED, PREMIUM
+  allowedUsers String?   // Comma-separated user IDs or emails
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  @@index([serviceId])
+}
+
+model Webhook {
+  id        String    @id @default(uuid())
+  url       String
+  serviceId String?
+  service   Service?  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events    String    @default("INVOCATION_FAILED,RATE_LIMIT_EXCEEDED")
+  secret    String
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([serviceId])
+  @@index([userId])
+}
+
+model ApiCredential {
+  id             String    @id @default(uuid())
+  apiKeyId       String    @unique
+  apiKey         ApiKey    @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  credentialType String    @default("BEARER") // BEARER, HMAC
+  encryptedSecret String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+}
+
+model UsageStatistic {
+  id         String    @id @default(uuid())
+  targetType String    // SERVICE, PROVIDER, AGENT
+  targetId   String
+  metricName String    // DAILY_REQUESTS, ERROR_RATE, AVG_RESPONSE_TIME, PeakUsageTimes
+  value      Float
+  date       DateTime
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  @@index([targetId, metricName])
+  @@index([date])
+}
