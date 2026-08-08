@@ -131,3 +131,12 @@ Aether Registry enforces pay-per-call API access without centralized subscriptio
 
 ## 9. License
 Distributed under the MIT License. Copyright (c) 2026 Aether Registry.
+
+
+
+
+preview link 
+https://aether12345.netlify.app/
+
+
+
